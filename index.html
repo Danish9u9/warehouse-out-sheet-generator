@@ -80,7 +80,7 @@ footer{text-align:center;color:var(--mu);font-size:12px;margin-top:40px}
 <header><div class="logo">Warehouse Out Sheet</div></header>
 <div id="drop" tabindex="0" role="button"><div class="in">
 <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
-<h2>Drop your courier label &amp; invoice PDFs</h2><p>or click to browse · auto-scans any courier &amp; product · processed privately in your browser</p>
+<h2>Drop your courier label &amp; invoice PDFs</h2><p>or click to browse · auto-scans PostEx, INSTA, TCS, Leopards, Trax, M&amp;P &amp; scanned PDFs · processed privately</p>
 <div id="files"></div></div></div>
 <input id="pick" type="file" accept="application/pdf,.pdf" multiple hidden>
 <div id="busy"><span class="sp"></span><span id="busyt">Scanning labels…</span></div>
@@ -102,10 +102,9 @@ const saveRoles=()=>{try{localStorage.setItem(ROLE_KEY,JSON.stringify(signRoles)
 const OID="#\\d+(?:\\s*\\([a-zA-Z]\\))?";
 const canon=n=>n.toLowerCase().replace(/[^\p{L}\p{M}\p{N}+.]+/gu," ").trim();
 const e=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const sev=n=>/skipped|could not be read|no text found/i.test(n)?"bad":/mismatch|Duplicate|guessed|Merged|same label/i.test(n)?"warn":"info";
+const sev=n=>/skipped|could not be read|no text found/i.test(n)?"bad":/mismatch|Duplicate|guessed|Merged|same label|fell back/i.test(n)?"warn":"info";
 const flH=a=>[...a].sort((x,y)=>["bad","warn","info"].indexOf(sev(x))-["bad","warn","info"].indexOf(sev(y))).map(n=>`<div class="fl ${sev(n)}"><b>${sev(n)==="bad"?"✖":sev(n)==="warn"?"⚠":"ℹ"}</b><span>${e(n)}</span></div>`).join("");
 
-/* Universal product name cleaner */
 function norm(raw){
  return raw
   .replace(/\b[A-Za-z]{0,2}\d{9,}\b/g," ")
@@ -145,7 +144,23 @@ function parseInsta(t,notes,src){
    out.push({order:oid,courier:"INSTA",pieces:pcs?+pcs[1]:items.reduce((a,x)=>a+x[1],0),items,source:src,tracking:tr?tr[1]:"?",note:nt?nt[1].replace(/\s+/g," ").trim():""})}}
  return out}
 
-/* Universal auto-scanner for TCS, Leopards, Trax, M&P, BlueEx, CallCourier, Swyft, Rider, and standard invoices */
+/* Dedicated parser for Leopards, TCS, Trax, M&P, BlueEx, CallCourier, Swyft labels */
+const KNOWN_COURIER=/\b(TCS|Leopards|M&P|MNP|Trax|Blue-?Ex|Call ?Courier|Swyft|Stallion|Daewoo|Rider|DHL|FedEx)\b/i;
+function parseStandardCourier(t,notes,src){
+ const out=[];
+ if(!KNOWN_COURIER.test(t))return out;
+ const chunks=t.split(/(?=(?:Order\s*(?:ID|No|Number|Ref|#)\s*[:.#]|Consignment\s*No|Tracking\s*(?:No|ID|#)))/i);
+ for(const c of chunks){
+  const cm=c.match(KNOWN_COURIER);if(!cm)continue;
+  const g=guess(c,"");
+  if(!g.oid||!g.items.length)continue;
+  const pcs=c.match(/(?:Pieces|Pcs|Packets)\s*[:\-]?\s*(\d+)/i);
+  const tr=c.match(/(?:Tracking|Consignment|CN)\s*(?:No|Number|ID|#)?\s*[:\-]?\s*([A-Z0-9]{6,20})/i);
+  out.push({order:g.oid,courier:cm[0].toUpperCase(),pieces:pcs?+pcs[1]:g.items.reduce((a,x)=>a+x[1],0),items:g.items,source:src,tracking:tr?tr[1]:"?",note:"auto-parsed"});
+ }
+ return out;
+}
+
 function guess(t,oid){
  const m1=t.match(/#\s*\d{3,}/),m2=t.match(/Order\s*(?:No|Number|Ref|ID|#)?\s*[:.#]*\s*#?\s*([A-Za-z0-9\-]{3,})/i),id=oid||(m1?m1[0].replace(/\s+/g,""):m2?"#"+m2[1]:""),co=(t.match(/\b(INSTA|PostEx|TCS|Leopards|M&P|MNP|Trax|Blue-?Ex|Call ?Courier|Swyft|Stallion|Daewoo|Rider|DHL|FedEx|Pakistan Post)\b/i)||["COURIER"])[0].toUpperCase();
  const P=[
@@ -163,22 +178,43 @@ function guess(t,oid){
  }
  return{oid:id,co,items}}
 
-let tess;
+/* Check if extracted PDF text is actually usable or just garbled glyphs/watermarks */
+function isUnusableText(t){
+ const clean=t.trim();
+ if(clean.length<25)return true;
+ const badChars=(clean.match(/[\uFFFD\x00-\x08\x0E-\x1F]/g)||[]).length;
+ if(badChars/clean.length>0.2)return true;
+ const g=guess(clean,"");
+ const hasKnownHeader=/Consignee Information|Order #:|Tracking|Consignment|Pieces:/i.test(clean);
+ return !hasKnownHeader&&!g.oid&&!g.items.length;
+}
+
+let tess,tessLang="eng+urd",tessWarning="";
 async function ocr(page){
  if(!window.Tesseract)await new Promise((ok,no)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
- tess??=await Tesseract.createWorker(["eng","urd"]);
+ if(!tess){
+  try{
+   tess=await Tesseract.createWorker(["eng","urd"],1,{langPath:"https://tessdata.projectnaptha.com/4.0.0"});
+   tessLang="eng+urd";
+  }catch{
+   tess=await Tesseract.createWorker("eng",1,{langPath:"https://tessdata.projectnaptha.com/4.0.0"});
+   tessLang="eng";
+   tessWarning="Urdu OCR language data could not load — fell back to English OCR.";
+  }
+ }
  const v=page.getViewport({scale:2.5}),c=document.createElement("canvas");c.width=v.width;c.height=v.height;
  await page.render({canvasContext:c.getContext("2d"),viewport:v}).promise;
  return(await tess.recognize(c)).data.text}
 
 async function pdfText(buf){
- const pdf=await pdfjsLib.getDocument({data:buf}).promise,out=[];out.ocr=[];out.fail=[];
+ const pdf=await pdfjsLib.getDocument({data:buf}).promise,out=[];out.ocr=[];out.fail=[];tessWarning="";
  for(let p=1;p<=pdf.numPages;p++){const tc=await(await pdf.getPage(p)).getTextContent(),rows=[];
   for(const it of tc.items){if(!it.str)continue;const y=it.transform[5];let r=rows.find(r=>Math.abs(r.y-y)<=2.5);if(!r){r={y,a:[]};rows.push(r)}r.a.push({x:it.transform[4],w:it.width,s:it.str})}
   rows.sort((a,b)=>b.y-a.y);
   let text=(rows.map(r=>{r.a.sort((a,b)=>a.x-b.x);let s="",end=null;for(const t of r.a){if(end!==null&&t.x-end>1.5&&!s.endsWith(" ")&&!t.s.startsWith(" "))s+=" ";s+=t.s;end=t.x+t.w}return s.trim()}).join("\n"));
-  if(text.trim().length<25){try{$("busyt").textContent=`Running OCR on page ${p}…`;text=await ocr(await pdf.getPage(p));(text.trim().length<25?out.fail:out.ocr).push(p)}catch{out.fail.push(p)}}
+  if(isUnusableText(text)){try{$("busyt").textContent=`Running OCR (${tessLang}) on page ${p}…`;const ocrTxt=await ocr(await pdf.getPage(p));if(ocrTxt.trim().length>=15){text=ocrTxt;out.ocr.push(p)}else out.fail.push(p)}catch{out.fail.push(p)}}
   out.push(text)}
+ if(tessWarning)out.warn=tessWarning;
  return out}
 
 const body=o=>JSON.stringify(o.items.map(([n,q])=>canon(n)+" x"+q).sort());
@@ -195,14 +231,14 @@ function autoScanAndReview(fname,pages,orders,notes){
  notes.forEach(n=>{const m=n.match(/^(#\d+(?:\s*\([a-zA-Z]\))?):.*skipped/);m?bad.push(m[1].replace(/\s+/g,"")):keep.push(n)});
  notes.length=0;notes.push(...keep);
  pages.forEach((t,i)=>{
-  if(t.trim().length<25||/I received\s+\d+\s+shipments/i.test(t))return;
+  if(t.trim().length<15||/I received\s+\d+\s+shipments/i.test(t))return;
   const sk=bad.find(id=>has(t,id));
   if(!sk&&have.some(id=>has(t,id)))return;
   const g=guess(t,sk||"");
-  reviews.push({id:++rid,file:fname,page:i+1,text:t,reason:"Unfamiliar layout, so these values are only a guess.",...g})})}
+  reviews.push({id:++rid,file:fname,page:i+1,text:t,reason:"Unfamiliar layout — please verify the guessed values below.",...g})})}
 
 const rowH=it=>`<div class="ir"><input class="rn" value="${e(it[0])}" placeholder="Item name"><input class="rq" type="number" min="1" value="${it[1]}"><button data-a="del" title="Remove">✕</button></div>`;
-const revH=()=>reviews.length?`<div class="card"><h3>Needs your help (${reviews.length})</h3>${reviews.map(r=>`<div class="rc" data-rid="${r.id}"><p class="why">${e(r.file)} · page ${r.page} — ${e(r.reason)} Please check and fill in below.</p><details><summary>Show label text</summary><pre>${e(r.text.slice(0,1500))}</pre></details><div class="f"><input class="rco" value="${e(r.co)}" placeholder="Courier"><input class="roid" value="${e(r.oid)}" placeholder="Order #"></div><div class="its">${(r.items.length?r.items:[["",1]]).map(rowH).join("")}</div><div class="bar2"><button class="btn" data-a="add">+ Add item</button><button class="btn p" data-a="ok">Use this label</button><button class="btn" data-a="skip">Not an order — ignore</button></div></div>`).join("")}</div>`:"";
+const revH=()=>reviews.length?`<div class="card"><h3>Needs your help (${reviews.length})</h3>${reviews.map(r=>`<div class="rc" data-rid="${r.id}"><p class="why">${e(r.file)} · page ${r.page} — ${e(r.reason)}</p><details><summary>Show label text</summary><pre>${e(r.text.slice(0,1500))}</pre></details><div class="f"><input class="rco" value="${e(r.co)}" placeholder="Courier"><input class="roid" value="${e(r.oid)}" placeholder="Order #"></div><div class="its">${(r.items.length?r.items:[["",1]]).map(rowH).join("")}</div><div class="bar2"><button class="btn" data-a="add">+ Add item</button><button class="btn p" data-a="ok">Use this label</button><button class="btn" data-a="skip">Not an order — ignore</button></div></div>`).join("")}</div>`:"";
 
 const signRowH=(val,idx)=>`<div class="sr"><input class="srole" data-sidx="${idx}" value="${e(val)}" placeholder="Role / Name for sign-off"><button data-sa="del" data-sidx="${idx}" title="Remove row">✕</button></div>`;
 const signEditorH=()=>`<div class="card"><h3>Sign-off &amp; reconciliation roles (editable — saved automatically)</h3><div id="signList">${signRoles.map((r,i)=>signRowH(r,i)).join("")}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" data-sa="add">+ Add sign-off row</button><button class="btn sm" data-sa="reset">Reset defaults</button></div></div>`;
@@ -330,7 +366,7 @@ $("out").addEventListener("input",ev=>{
 
 $("out").addEventListener("click",ev=>{const t=ev.target;
  const xb=t.closest("[data-x]");
- if(xb){if(xb.dataset.x==="add"){const n=norm($("xn").value),q=parseInt($("xq").value);if(!n||!(q>0)){$("err").textContent="Enter an item name and quantity.";return}extras.push([n,q])}else extras.splice(+xb.dataset.x,1);render();return}
+ if(xb){if(xb.dataset.x==="add"){const n=norm($("xn").value),q=parseInt($("xq").value);if(!n||!(q>0)){$("err").textContent="Enter an item name and quantity.";return}extras.push([n,q]);$("err").textContent=""}else extras.splice(+xb.dataset.x,1);render();return}
  const sb=t.closest("[data-sa]");
  if(sb){
   const sa=sb.dataset.sa;
@@ -357,9 +393,13 @@ async function add(list){
   let name=old?old.name:f.name,i=2;if(!old)while(files.some(z=>z.name===name))name=`${f.name} (${i++})`;
   $("busyt").textContent="Scanning "+name+"…";const notes=[];let orders=[],pages=[];
   try{pages=await pdfText(await f.arrayBuffer());
-   if(pages.ocr.length)notes.push(`${name}: page(s) ${pages.ocr} read by OCR, text is guessed, check quantities`);
+   if(pages.warn)notes.push(pages.warn);
+   if(pages.ocr.length)notes.push(`${name}: page(s) ${pages.ocr} read by OCR (${tessLang}), check quantities`);
    if(pages.fail.length)notes.push(`${name}: page(s) ${pages.fail} could not be read by OCR - skipped`);
-   const t=pages.join("\n");orders=[...parsePostex(t,notes,name),...parseInsta(t,notes,name)]}
+   const t=pages.join("\n");
+   orders=[...parsePostex(t,notes,name),...parseInsta(t,notes,name)];
+   if(!orders.length)orders=parseStandardCourier(t,notes,name);
+  }
   catch(x){notes.push(`${name}: could not be read (${x.name||"Error"}) - skipped`)}
   reviews=reviews.filter(r=>r.file!==name);autoScanAndReview(name,pages,orders,notes);
   files=files.filter(z=>z.name!==name);files.push({key,name,orders,notes});chips()}
