@@ -21,6 +21,7 @@ header{text-align:center;margin-bottom:34px;animation:rise .8s both}
 @keyframes shine{to{background-position:200% 0}}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}}
 #drop{position:relative;border-radius:22px;padding:2px;background:conic-gradient(from var(--a,0deg),var(--gold),#7b4fd6,var(--gold2),var(--gold));animation:spin 6s linear infinite,rise .8s .15s both;cursor:pointer}
+#drop:focus-visible{outline:3px solid var(--gold2);outline-offset:4px}
 @property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
 @keyframes spin{to{--a:360deg}}
 #drop .in{background:var(--bg2);border-radius:20px;padding:46px 20px;text-align:center;transition:.3s}
@@ -45,7 +46,12 @@ header{text-align:center;margin-bottom:34px;animation:rise .8s both}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;animation:rise .6s both}
 .card h3{margin:0 0 12px;font:700 13px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
 .sheet{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.row{display:flex;justify-content:space-between;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line);border-radius:8px;animation:slide .5s both}.row:last-child{border:0}.row:hover{background:rgba(255,255,255,.07)}.row b{color:var(--gold);font-weight:800;background:rgba(0,0,0,.25);min-width:42px;text-align:center;padding:1px 10px;border-radius:8px;font-size:17px}.card,.st{box-shadow:0 4px 18px rgba(20,25,45,.35)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 6px;border-bottom:1px solid var(--line);border-radius:8px;animation:slide .5s both}.row:last-child{border:0}.row:hover{background:rgba(255,255,255,.07)}
+.row .nm{flex:1;min-width:0;overflow-wrap:anywhere}
+.row select{display:block;margin-top:4px;font:500 12px Inter,system-ui,sans-serif;color:var(--tx);background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:3px 6px;max-width:100%;cursor:pointer;opacity:.75}
+.row:hover select,.row select:focus{opacity:1}
+.row b{color:var(--gold);font-weight:800;background:rgba(0,0,0,.25);min-width:42px;text-align:center;padding:1px 10px;border-radius:8px;font-size:17px}
+.card,.st{box-shadow:0 4px 18px rgba(20,25,45,.35)}
 @keyframes slide{from{opacity:0;transform:translateX(-16px)}}
 .cat{font-weight:800;margin:14px 0 2px;font-size:13px;letter-spacing:.08em;color:var(--tx)}.cat:first-child{margin-top:0}
 .cc{display:flex;gap:10px;flex-wrap:wrap}.cc span{padding:8px 16px;border-radius:12px;background:var(--bg2);border:1px solid var(--line)}
@@ -56,7 +62,7 @@ header{text-align:center;margin-bottom:34px;animation:rise .8s both}
 .rc input,.sr input{background:var(--bg2);border:1px solid var(--line);color:var(--tx);padding:9px 12px;border-radius:10px;font:inherit;min-width:0}
 .rc input{background:var(--card)}
 .rc .f,.rc .ir,.rc .bar2{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.rc .rco,.rc .roid{flex:1 1 120px}.rc .rn{flex:1 1 220px}.rc .rq{width:80px}.rc .ir button{all:unset;cursor:pointer;color:var(--bad);padding:0 8px}.rc .bar2 .btn{padding:9px 16px}
-.sr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.sr input{flex:1}.sr button{all:unset;cursor:pointer;color:var(--bad);padding:6px 10px;border-radius:8px}.sr button:hover{background:rgba(255,154,154,.15)}
+.sr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.sr input{flex:1}.sr button:not(.btn){all:unset;cursor:pointer;color:var(--bad);padding:6px 10px;border-radius:8px}.sr button:not(.btn):hover{background:rgba(255,154,154,.15)}
 .err{color:var(--bad);text-align:center;margin-top:16px;font-weight:700}
 .banner{display:flex;gap:14px;align-items:center;padding:16px 20px;border-radius:16px;font-weight:800;font-size:19px;margin-bottom:16px;border:2px solid;animation:rise .5s both}
 .banner small{display:block;font-weight:500;font-size:14px;color:var(--tx);margin-top:2px}
@@ -80,42 +86,59 @@ footer{text-align:center;color:var(--mu);font-size:12px;margin-top:40px}
 <header><div class="logo">Warehouse Out Sheet</div></header>
 <div id="drop" tabindex="0" role="button"><div class="in">
 <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
-<h2>Drop your courier label &amp; invoice PDFs</h2><p>or click to browse · auto-scans PostEx, INSTA, TCS, Leopards, Trax, M&amp;P &amp; scanned PDFs · processed privately</p>
+<h2>Drop your courier label &amp; invoice PDFs</h2><p>or click to browse · reads PostEx, INSTA, TCS, Leopards, Trax, M&amp;P &amp; scanned PDFs · other layouts open a quick-check card · processed privately</p>
 <div id="files"></div></div></div>
 <input id="pick" type="file" accept="application/pdf,.pdf" multiple hidden>
 <div id="busy"><span class="sp"></span><span id="busyt">Scanning labels…</span></div>
 <div id="err" class="err"></div>
 <div id="out"></div>
-<footer>Auto-detects products &amp; counts · merges duplicate orders · fits one A4 page, adds pages for long lists</footer>
+<footer>Auto-detects products &amp; counts · merges duplicate orders · choose a category per item · fits one A4 page, adds pages for long lists</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+/* ---------- categories (auto-detected, can be changed per item) ---------- */
 const DEFAULT_GROUP="ITEMS TO PACK";
+const CAT=["50ML PREMIUM","50ML STANDARD","100ML STANDARD","100ML SQUARE BOTTLE","OILS / ATTARS","TESTERS / ACCESSORIES","BUNDLES"],ALL_CATS=[...CAT,DEFAULT_GROUP];
+const CAT_KEY="wos_cat_v1";
+let OV={};try{OV=JSON.parse(localStorage.getItem(CAT_KEY))||{}}catch{OV={}}
+const autoCat=n=>{n=n.toLowerCase();
+ if(/\b(bundles?|combo|deal|gift (set|box)|(set|pack) of \d+)\b/.test(n))return CAT[6];
+ if(/premium bottle/.test(n))return CAT[0];
+ if(/square bottle/.test(n))return CAT[3];
+ if(/white musk/.test(n))return CAT[4];
+ if(/atomizer/.test(n))return CAT[5];
+ if(/\b50ml\b/.test(n))return CAT[1];
+ if(/\b100ml\b/.test(n))return CAT[2];
+ return DEFAULT_GROUP};
+
+/* ---------- sign-off roles (editable, remembered) ---------- */
 const DEFAULT_ROLES=["PACKAGING STAFF","CUSTOMER SERVICE (CSR)","OPERATION MANAGER (OM)"];
 const ROLE_KEY="wos_sign_roles_v1";
 let signRoles=(()=>{try{const s=JSON.parse(localStorage.getItem(ROLE_KEY));return Array.isArray(s)&&s.length?s:[...DEFAULT_ROLES]}catch{return[...DEFAULT_ROLES]}})();
 const saveRoles=()=>{try{localStorage.setItem(ROLE_KEY,JSON.stringify(signRoles))}catch{}};
 
+/* ---------- helpers ---------- */
 const OID="#\\d+(?:\\s*\\([a-zA-Z]\\))?";
-const canon=n=>n.toLowerCase().replace(/[^\p{L}\p{M}\p{N}+.]+/gu," ").trim();
+const canon=n=>n.toLowerCase().replace(/[^\p{L}\p{M}\p{N}+.]+/gu," ").trim().split(" ").sort().join(" ");
+const cat=n=>{const k=canon(n);return ALL_CATS.includes(OV[k])?OV[k]:autoCat(n)};
 const e=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const sev=n=>/skipped|could not be read|no text found/i.test(n)?"bad":/mismatch|Duplicate|guessed|Merged|same label|fell back/i.test(n)?"warn":"info";
+const sev=n=>/skipped|could not be read|no text found/i.test(n)?"bad":/mismatch|Duplicate|guessed|Merged|same label|fell back|OCR|verify/i.test(n)?"warn":"info";
 const flH=a=>[...a].sort((x,y)=>["bad","warn","info"].indexOf(sev(x))-["bad","warn","info"].indexOf(sev(y))).map(n=>`<div class="fl ${sev(n)}"><b>${sev(n)==="bad"?"✖":sev(n)==="warn"?"⚠":"ℹ"}</b><span>${e(n)}</span></div>`).join("");
 
 function norm(raw){
- return raw
-  .replace(/\b[A-Za-z]{0,2}\d{9,}\b/g," ")
-  .replace(/^\s*\d+:\s*/,"")
-  .replace(/\bN[\\\/]A\b/gi," ")
-  .replace(/\bDefault Title\b/gi," ")
-  .replace(/:+|(^|\s)-+|-+(?=\s|$)/g," ")
-  .replace(/\s+/g," ")
-  .trim();
-}
+ raw=raw.replace(/\b[A-Za-z]{0,2}\d{9,}\b/g," ").trim().replace(/^\s*\d+:\s*/,"").replace(/\bN[\\\/]A\b/gi," ").replace(/\bDefault Title\b/gi," ").replace(/\bMade in Makkah\b/gi," ");
+ let size="";
+ if(/Square Bottle/i.test(raw)){size="100ML Square Bottle";raw=raw.replace(/Square Bottle/gi," ").replace(/\b\d+\s*ML\b/gi," ")}
+ else if(/Premium Bottle/i.test(raw)){size="50ML Premium Bottle";raw=raw.replace(/Premium Bottle/gi," ").replace(/\b\d+\s*ML\b/gi," ")}
+ else{const m=raw.match(/\b(\d+\s*ML)\b/i);if(m){size=m[1].replace(/ /g,"").toUpperCase();raw=raw.replace(/\b\d+\s*ML\b/gi," ")}}
+ const name=raw.replace(/:+|(^|\s)-+|-+(?=\s|$)/g," ").replace(/\s+/g," ").trim();
+ return size&&!name.toUpperCase().endsWith(size.toUpperCase())?(name+" "+size).trim():name}
 
+/* ---------- label readers ---------- */
 function parsePostex(t,notes,src){
  const out=[];if(!t.includes("Consignee Information"))return out;
  const cre=/(?=Consignee Information\s+Shipment Information)/;let ch=cre.test(t)?t.split(cre):t.split(new RegExp("(?=Order Ref:\\s*"+OID+")"));
@@ -144,25 +167,27 @@ function parseInsta(t,notes,src){
    out.push({order:oid,courier:"INSTA",pieces:pcs?+pcs[1]:items.reduce((a,x)=>a+x[1],0),items,source:src,tracking:tr?tr[1]:"?",note:nt?nt[1].replace(/\s+/g," ").trim():""})}}
  return out}
 
-/* Dedicated parser for Leopards, TCS, Trax, M&P, BlueEx, CallCourier, Swyft labels */
+/* Generic reader for Leopards, TCS, Trax, M&P, BlueEx, CallCourier, Swyft labels */
 const KNOWN_COURIER=/\b(TCS|Leopards|M&P|MNP|Trax|Blue-?Ex|Call ?Courier|Swyft|Stallion|Daewoo|Rider|DHL|FedEx)\b/i;
 function parseStandardCourier(t,notes,src){
- const out=[];
- if(!KNOWN_COURIER.test(t))return out;
- const chunks=t.split(/(?=(?:Order\s*(?:ID|No|Number|Ref|#)\s*[:.#]|Consignment\s*No|Tracking\s*(?:No|ID|#)))/i);
+ const out=[],names=new Set(),gm=t.match(KNOWN_COURIER);
+ if(!gm)return out;
+ const mk=/(?=(?:Order\s*(?:ID|No|Number|Ref|#)\s*[:.#]|Consignment\s*No))/gi,chunks=(t.match(mk)||[]).length>1?t.split(mk):[t];
  for(const c of chunks){
-  const cm=c.match(KNOWN_COURIER);if(!cm)continue;
+  const cm=c.match(KNOWN_COURIER)||gm;
   const g=guess(c,"");
   if(!g.oid||!g.items.length)continue;
   const pcs=c.match(/(?:Pieces|Pcs|Packets)\s*[:\-]?\s*(\d+)/i);
   const tr=c.match(/(?:Tracking|Consignment|CN)\s*(?:No|Number|ID|#)?\s*[:\-]?\s*([A-Z0-9]{6,20})/i);
+  names.add(cm[0].toUpperCase());
   out.push({order:g.oid,courier:cm[0].toUpperCase(),pieces:pcs?+pcs[1]:g.items.reduce((a,x)=>a+x[1],0),items:g.items,source:src,tracking:tr?tr[1]:"?",note:"auto-parsed"});
  }
+ if(out.length)notes.push(`${src}: ${out.length} order(s) read automatically from ${[...names].join("/")} labels - please verify items and quantities`);
  return out;
 }
 
 function guess(t,oid){
- const m1=t.match(/#\s*\d{3,}/),m2=t.match(/Order\s*(?:No|Number|Ref|ID|#)?\s*[:.#]*\s*#?\s*([A-Za-z0-9\-]{3,})/i),id=oid||(m1?m1[0].replace(/\s+/g,""):m2?"#"+m2[1]:""),co=(t.match(/\b(INSTA|PostEx|TCS|Leopards|M&P|MNP|Trax|Blue-?Ex|Call ?Courier|Swyft|Stallion|Daewoo|Rider|DHL|FedEx|Pakistan Post)\b/i)||["COURIER"])[0].toUpperCase();
+ const m1=t.match(/#\s*\d{3,}/),m2=t.match(/Order\s*(?:No|Number|Ref|ID|#)?\s*[:.#]*\s*#?\s*((?=[A-Za-z0-9\-]*\d)[A-Za-z0-9\-]{3,})/i),id=oid||(m1?m1[0].replace(/\s+/g,""):m2?"#"+m2[1]:""),co=(t.match(/\b(INSTA|PostEx|TCS|Leopards|M&P|MNP|Trax|Blue-?Ex|Call ?Courier|Swyft|Stallion|Daewoo|Rider|DHL|FedEx|Pakistan Post)\b/i)||["COURIER"])[0].toUpperCase();
  const P=[
   [/\[\s*(\d+)\s*[x×]\s*([^\]]{2,80})\]/giu,1,2],
   [/(\d+)\s*[x×]\s*(\p{L}[^,\]\[\n]{2,80})/giu,1,2],
@@ -178,7 +203,7 @@ function guess(t,oid){
  }
  return{oid:id,co,items}}
 
-/* Check if extracted PDF text is actually usable or just garbled glyphs/watermarks */
+/* Is the PDF text real, or garbled / empty (scanned image)? */
 function isUnusableText(t){
  const clean=t.trim();
  if(clean.length<25)return true;
@@ -189,6 +214,7 @@ function isUnusableText(t){
  return !hasKnownHeader&&!g.oid&&!g.items.length;
 }
 
+/* OCR for scanned pages (English + Urdu), loaded only when needed */
 let tess,tessLang="eng+urd",tessWarning="";
 async function ocr(page){
  if(!window.Tesseract)await new Promise((ok,no)=>{const x=document.createElement("script");x.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";x.onload=ok;x.onerror=()=>{x.remove();no()};document.head.append(x)});
@@ -217,6 +243,7 @@ async function pdfText(buf){
  if(tessWarning)out.warn=tessWarning;
  return out}
 
+/* ---------- state, saving ---------- */
 const body=o=>JSON.stringify(o.items.map(([n,q])=>canon(n)+" x"+q).sort());
 const sig=o=>o.courier+body(o)+o.pieces+o.tracking;
 let files=[],choices={},extras=[],reviews=[],rid=0,sid=Date.now();
@@ -225,6 +252,7 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$("err").textContent="Could not save: browser storage is full or blocked."}};
 const save=()=>store(SKEY,{files,choices,extras,rid,sid,reviews:reviews.map(r=>({...r,text:""}))});
 
+/* Pages no reader understood become "needs your help" cards */
 function autoScanAndReview(fname,pages,orders,notes){
  const has=(t,id)=>new RegExp(id.replace(/[()]/g,"\\s*\\$&")+"(?!\\d|\\s*\\()").test(t);
  const have=orders.map(o=>o.order),bad=[],keep=[];
@@ -235,7 +263,7 @@ function autoScanAndReview(fname,pages,orders,notes){
   const sk=bad.find(id=>has(t,id));
   if(!sk&&have.some(id=>has(t,id)))return;
   const g=guess(t,sk||"");
-  reviews.push({id:++rid,file:fname,page:i+1,text:t,reason:"Unfamiliar layout — please verify the guessed values below.",...g})})}
+  reviews.push({id:++rid,file:fname,page:i+1,text:t,reason:sk?"Found this label but could not read its items — please check the guessed values.":"Unfamiliar layout — please verify the guessed values below.",...g})})}
 
 const rowH=it=>`<div class="ir"><input class="rn" value="${e(it[0])}" placeholder="Item name"><input class="rq" type="number" min="1" value="${it[1]}"><button data-a="del" title="Remove">✕</button></div>`;
 const revH=()=>reviews.length?`<div class="card"><h3>Needs your help (${reviews.length})</h3>${reviews.map(r=>`<div class="rc" data-rid="${r.id}"><p class="why">${e(r.file)} · page ${r.page} — ${e(r.reason)}</p><details><summary>Show label text</summary><pre>${e(r.text.slice(0,1500))}</pre></details><div class="f"><input class="rco" value="${e(r.co)}" placeholder="Courier"><input class="roid" value="${e(r.oid)}" placeholder="Order #"></div><div class="its">${(r.items.length?r.items:[["",1]]).map(rowH).join("")}</div><div class="bar2"><button class="btn" data-a="add">+ Add item</button><button class="btn p" data-a="ok">Use this label</button><button class="btn" data-a="skip">Not an order — ignore</button></div></div>`).join("")}</div>`:"";
@@ -255,8 +283,10 @@ function reviewAct(b){const a=b.dataset.a,card=b.closest(".rc");
  if(!items.length){$("err").textContent="Add at least one item with a quantity.";return}
  const f=files.find(x=>x.name===r.file),oid=(card.querySelector(".roid").value.trim()||"NOID-"+r.id).replace(/\s+/g,"");
  f.orders.push({order:oid,courier:(card.querySelector(".rco").value.trim()||"OTHER").toUpperCase(),pieces:items.reduce((n,x)=>n+x[1],0),items,source:r.file,tracking:"?",note:"entered manually"});
+ f.notes=f.notes.filter(n=>!/no orders found - skipped/.test(n));
  reviews=reviews.filter(x=>x!==r);chips();render()}
 
+/* ---------- totals ---------- */
 function compute(){
  const notes=files.flatMap(f=>f.notes),found=files.flatMap(f=>f.orders.map(o=>({...o,items:o.items.map(i=>[...i])})));
  const g=new Map();found.forEach(o=>{if(!g.has(o.order))g.set(o.order,[]);g.get(o.order).push(o)});
@@ -274,16 +304,18 @@ function compute(){
  for(const o of orders)for(const[n0,q]of o.items){const n=un(n0);tot[n]=(tot[n]||0)+q;(con[n]??=[]).push([o.order,q])}
  for(const[n0,q]of extras){const n=un(n0);tot[n]=(tot[n]||0)+q;(con[n]??=[]).push(["MANUAL ADD",q])}
  for(const k in vars)if(vars[k].size>1)notes.push(`Merged similar items into '${disp[k]}': `+[...vars[k]].filter(x=>x!==disp[k]).sort().map(x=>`'${x}'`).join("; "));
- const sortedItems=Object.entries(tot).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1));
- const G=sortedItems.length?[[DEFAULT_GROUP,sortedItems]]:[];
+ const groups=ALL_CATS.map(k=>[k,[]]),gi=Object.fromEntries(groups);
+ Object.entries(tot).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).forEach(([n,q])=>gi[cat(n)].push([n,q]));
+ const G=groups.filter(x=>x[1].length);
  const grand=Object.values(tot).reduce((a,b)=>a+b,0),pieces=orders.reduce((a,o)=>a+o.pieces,0),ex=extras.reduce((a,x)=>a+x[1],0),courier={};
  [...orders].sort((a,b)=>a.courier<b.courier?-1:1).forEach(o=>courier[o.courier]=(courier[o.courier]||0)+1);
- const lines=["PRODUCT SUMMARY AUDIT"];
- sortedItems.forEach(([n,q])=>lines.push(`  ${n.padEnd(45)} ${q}`));
+ const ci=n=>ALL_CATS.indexOf(cat(n)),lines=["PRODUCT SUMMARY AUDIT"];
+ Object.keys(tot).sort((a,b)=>ci(a)-ci(b)||(a<b?-1:1)).forEach(n=>lines.push(`  ${n.padEnd(45)} ${cat(n).padEnd(26)} ${tot[n]}`));
  lines.push("\nVERIFICATION (orders per item)");for(const n in con)lines.push(`  ${n}: `+con[n].map(([o,q])=>`${o} x${q}`).join(", "));
  lines.push(`\nGrand total ${grand} | sum of Pieces ${pieces} + manual extras ${ex} = ${pieces+ex} | parcels ${orders.length} | ${JSON.stringify(courier)}`);
  return{ids:orders.map(o=>o.order),groups:G,grand,pieces,ex,courier,notes,dups,lines,parcels:orders.length}}
 
+/* ---------- PDF ---------- */
 const today=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
 function colSplit(c){const H=1.8,w=c.map(x=>H+x[1].length),T=w.reduce((a,b)=>a+b,0);let bi=0,bd=null,rw=0;
  for(let i=0;i<=c.length;i++){const d=Math.abs(rw-(T-rw));if(bd===null||d<bd){bi=i;bd=d}if(i<c.length)rw+=w[i]}
@@ -320,6 +352,7 @@ function build(d,pad,f,D){
  }
  return y}
 
+/* Multi-page version for very long lists */
 function makeLong(D){const d=new jspdf.jsPDF({unit:"pt",format:"a4"});let y=50;
  let box=false;const row=(a,b="",bold=false)=>{d.setFont("helvetica",bold?"bold":"normal");d.setFontSize(10);const ls=uni(String(a))?[String(a)]:d.splitTextToSize(String(a),420),h=ls.length*13+7;if(y+h>808){d.addPage();y=50;if(box){box=false;row("Product (continued)","Qty",true);box=true;d.setFont("helvetica","normal")}}uni(ls[0])?pic(d,ls[0],40,y,10,420):d.text(ls,40,y);d.text(String(b),box||b==="Qty"?480:555,y,{align:"right"});if(box){d.rect(500,y-8,9,9);d.rect(525,y-8,9,9)}d.setDrawColor(200);d.line(40,y+h-13,555,y+h-13);y+=h};
  row("WAREHOUSE OUT SHEET","Date: "+today,true);row(`Batch: ${D.batch}   Orders: ${D.parcels}`,"Boxes: pick, check");
@@ -337,6 +370,7 @@ function makePdf(D){let best=null;
  if(!best)return makeLong(D);
  const d=new jspdf.jsPDF({unit:"pt",format:"a4"});build(d,best[0],best[1],D);return d}
 
+/* ---------- screen ---------- */
 const $=id=>document.getElementById(id);
 function dl(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function count(el,to){const t0=performance.now();(function s(t){const p=Math.min(1,(t-t0)/900);el.textContent=Math.round(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(s)})(t0)}
@@ -345,42 +379,45 @@ let D=null;
 function render(first){
  D=compute();save();const o=$("out"),rvH=revH();o.style.display="block";$("err").textContent=reviews.length?`${reviews.length} label(s) need your check below before you can download.`:"";
  const dupH=D.dups.length?`<div class="card"><h3>Duplicate order IDs — choose which label to keep</h3>${D.dups.map((u,i)=>`<div class="dup" data-oid="${e(u.oid)}"><b>${e(u.oid)}</b> ${u.conflict?"⚠ Conflicting contents, choose one":"Probable duplicate (same items)"}${u.en.map((x,j)=>`<div>[${j+1}] ${e(x.courier)} · ${e(x.source)} · pieces ${x.pieces} · ${e(x.items.map(a=>a[1]+" × "+a[0]).join(", "))}</div>`).join("")}${u.en.map((x,j)=>`<button data-c="${j}" class="${u.ch===j?"on":""}">Keep ${j+1} (${e(x.courier)})</button>`).join("")}<button data-c="B" class="${u.ch==="B"?"on":""}">Keep both</button></div>`).join("")}</div>`:"";
- if(D.empty){o.innerHTML=rvH+dupH+`<div class="card"><h3>Nothing to build</h3>${flH(D.notes)||"<div class='warn'>No readable orders found in the dropped files.</div>"}</div>`;return}
- const sheet=`<div class="sheet">${(()=>{const[a,b]=colSplit(D.groups);let k=0;return[a,b].map(c=>`<div class="card">${c.map(([n,v])=>`<div class="cat">${e(n)}</div>${v.map(([i,q])=>`<div class="row" style="animation-delay:${(k++)*40}ms"><span>${e(i)}</span><b>${q}</b></div>`).join("")}`).join("")}</div>`).join("")})()}</div>`;
+ if(D.empty){o.innerHTML=(reviews.length?`<div class="banner bad"><span style="font-size:28px">✖</span><div>${reviews.length} label${reviews.length>1?"s":""} need your help<small>Fill in the red card${reviews.length>1?"s":""} below, then tap "Use this label".</small></div></div>`:"")+rvH+dupH+`<div class="card"><h3>Nothing to build</h3>${flH(D.notes)||"<div class='warn'>No readable orders found in the dropped files.</div>"}</div>`;return}
+ let kIdx=0;
+ const rowHtml=(i,q)=>{const ov=OV[canon(i)],ac=autoCat(i);
+  return `<div class="row" style="animation-delay:${Math.min(kIdx++,15)*40}ms"><span class="nm">${e(i)}<select data-item="${e(i)}" title="Move to another category"><option value="">Auto (${e(ac)})</option>${ALL_CATS.map(c=>`<option value="${e(c)}"${ov===c?" selected":""}>${e(c)}</option>`).join("")}</select></span><b>${q}</b></div>`};
+ const sheet=`<div class="sheet">${(()=>{const[a,b]=colSplit(D.groups);return[a,b].map(c=>`<div class="card">${c.map(([n,v])=>`<div class="cat">${e(n)}</div>${v.map(([i,q])=>rowHtml(i,q)).join("")}`).join("")}</div>`).join("")})()}</div>`;
  const nb=D.notes.filter(n=>sev(n)==="bad").length+reviews.length,nw=D.notes.filter(n=>sev(n)==="warn").length,
  banner=nb?`<div class="banner bad"><span style="font-size:28px">✖</span><div>${nb} problem${nb>1?"s":""} need fixing<small>Check the red items below before you print the out sheet.</small></div></div>`:nw?`<div class="banner warn"><span style="font-size:28px">⚠</span><div>Ready, but please review ${nw} note${nw>1?"s":""}<small>Orange items below were adjusted automatically.</small></div></div>`:`<div class="banner ok"><span style="font-size:28px">✓</span><div>All labels read — totals match<small>${D.grand} units · ${D.parcels} parcels</small></div></div>`,
  flagCard=D.notes.length?`<div class="card"><h3>Flags to check</h3>${flH(D.notes)}</div>`:"";
  o.innerHTML=banner+`<div class="stats">${[["Units to pack",D.grand],["Parcels",D.parcels],["Sum of pieces + extras",D.pieces+D.ex],["Flags",D.notes.length]].map((s,i)=>`<div class="st" style="animation-delay:${i*90}ms"><small>${s[0]}</small><div data-n="${s[1]}"${s[0]==="Flags"&&s[1]>0?' style="color:var(--bad)"':""}>0</div></div>`).join("")}</div>
- <div class="bar"><button class="btn p" id="dp">⬇ Download out sheet PDF</button><button class="btn" id="cv">Download CSV</button><button class="btn" id="hs">Export batch history</button><button class="btn" id="dr">Download audit report</button><button class="btn" id="cl">Clear &amp; start over</button></div>${rvH}${dupH}${flagCard}${sheet}
+ <div class="bar"><button class="btn p" id="dp">⬇ Download out sheet PDF</button><button class="btn" id="cv">Download CSV</button><button class="btn" id="hs">Export batch history</button><button class="btn" id="dr">Download audit report</button>${Object.keys(OV).length?'<button class="btn" id="rcat">Reset category choices</button>':""}<button class="btn" id="cl">Clear &amp; start over</button></div>${rvH}${dupH}${flagCard}${sheet}
  <div class="card"><h3>Courier routing</h3><div class="cc">${Object.entries(D.courier).map(([k,v])=>`<span><b>${e(k)}</b> · ${v} parcels</span>`).join("")}</div></div>${extraH()}${signEditorH()}`;
  o.querySelectorAll("[data-n]").forEach(el=>count(el,+el.dataset.n));
  if(first)o.scrollIntoView({behavior:"smooth",block:"start"})}
 
 $("out").addEventListener("input",ev=>{
  const rc=ev.target.closest(".rc");if(rc){keep(rc);save()}
- if(ev.target.classList.contains("srole")){
-  signRoles[+ev.target.dataset.sidx]=ev.target.value;
-  saveRoles();
- }
+ if(ev.target.classList.contains("srole")){signRoles[+ev.target.dataset.sidx]=ev.target.value;saveRoles()}
 });
+
+$("out").addEventListener("change",ev=>{const sel=ev.target.closest("select[data-item]");if(!sel)return;
+ const k=canon(sel.dataset.item);if(sel.value)OV[k]=sel.value;else delete OV[k];
+ try{localStorage.setItem(CAT_KEY,JSON.stringify(OV))}catch{}render()});
 
 $("out").addEventListener("click",ev=>{const t=ev.target;
  const xb=t.closest("[data-x]");
  if(xb){if(xb.dataset.x==="add"){const n=norm($("xn").value),q=parseInt($("xq").value);if(!n||!(q>0)){$("err").textContent="Enter an item name and quantity.";return}extras.push([n,q]);$("err").textContent=""}else extras.splice(+xb.dataset.x,1);render();return}
  const sb=t.closest("[data-sa]");
- if(sb){
-  const sa=sb.dataset.sa;
+ if(sb){const sa=sb.dataset.sa;
   if(sa==="add"){signRoles.push("");saveRoles();render();return}
   if(sa==="del"){signRoles.splice(+sb.dataset.sidx,1);saveRoles();render();return}
-  if(sa==="reset"){signRoles=[...DEFAULT_ROLES];saveRoles();render();return}
- }
+  if(sa==="reset"){signRoles=[...DEFAULT_ROLES];saveRoles();render();return}}
  const b=t.closest("[data-a]");if(b){reviewAct(b);return}
  if(t.closest("[data-c]")){choices[t.closest(".dup").dataset.oid]=t.dataset.c==="B"?"B":+t.dataset.c;render()}
  else if(t.id==="dp"){if(reviews.length){$("err").textContent=`Please finish the ${reviews.length} label(s) that need your help first.`;return}const open=D.dups.filter(u=>choices[u.oid]===undefined);if(open.length){$("err").textContent="Choose which label to keep for: "+open.map(u=>u.oid).join(", ");return}const n=new Date(),z=x=>String(x).padStart(2,"0");D.batch=`WOS-${n.getFullYear()}${z(n.getMonth()+1)}${z(n.getDate())}-${z(n.getHours())}${z(n.getMinutes())}`;makePdf(D).save(D.batch+".pdf");store(HKEY,[{batch:D.batch,sid,ids:D.ids,items:D.groups.flatMap(g=>g[1])},...load(HKEY,[])].slice(0,60))}
  else if(t.id==="hs"){const h=load(HKEY,[]);dl(new Blob(["\ufeffBatch,Product,Quantity\r\n"+h.flatMap(b=>b.items.map(([n,q])=>`${b.batch},"${n.replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}",${q}`)).join("\r\n")],{type:"text/csv"}),"batch_history.csv")}
- else if(t.id==="cv"){if(reviews.length||D.dups.some(u=>choices[u.oid]===undefined)){$("err").textContent="Finish the reviews and duplicate choices first.";return}const c=v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;dl(new Blob(["\ufeff"+[["Product","Quantity"],...D.groups.flatMap(g=>g[1])].map(r=>r.map(c).join(",")).join("\r\n")],{type:"text/csv"}),"out_sheet.csv")}
+ else if(t.id==="cv"){if(reviews.length||D.dups.some(u=>choices[u.oid]===undefined)){$("err").textContent="Finish the reviews and duplicate choices first.";return}const c=v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;dl(new Blob(["\ufeff"+[["Category","Product","Quantity"],...D.groups.flatMap(([g,v])=>v.map(([n,q])=>[g,n,q]))].map(r=>r.map(c).join(",")).join("\r\n")],{type:"text/csv"}),"out_sheet.csv")}
  else if(t.id==="dr"){dl(new Blob([D.lines.join("\n")+"\n\nNOTES / FLAGS\n"+(D.notes.map(n=>"  ! "+n).join("\n")||"  none")],{type:"text/plain"}),"Warehouse_Out_Sheet_report.txt")}
- else if(t.id==="cl"){files=[];choices={};extras=[];reviews=[];$("out").style.display="none";$("err").textContent="";sid=Date.now();chips();save()}});
+ else if(t.id==="rcat"){OV={};try{localStorage.removeItem(CAT_KEY)}catch{}render()}
+ else if(t.id==="cl"){if(!confirm("Clear all labels and start over?"))return;files=[];choices={};extras=[];reviews=[];$("out").style.display="none";$("err").textContent="";sid=Date.now();chips();save()}});
 
 function chips(){$("files").innerHTML=files.map((f,i)=>{const c=!f.orders.length||f.notes.some(n=>sev(n)==="bad")?"bad":"ok";return `<span class="chip ${c}"><span class="st1">${c==="bad"?"✖":"✓"}</span> ${e(f.name)} <b>${f.orders.length} orders</b><button data-r="${i}" title="Remove">✕</button></span>`}).join("")}
 $("files").addEventListener("click",ev=>{ev.stopPropagation();const i=ev.target.dataset.r;if(i!=null){reviews=reviews.filter(r=>r.file!==files[+i].name);files.splice(+i,1);chips();files.length?render():($("out").style.display="none",save())}});
@@ -402,6 +439,7 @@ async function add(list){
   }
   catch(x){notes.push(`${name}: could not be read (${x.name||"Error"}) - skipped`)}
   reviews=reviews.filter(r=>r.file!==name);autoScanAndReview(name,pages,orders,notes);
+  if(!orders.length&&!reviews.some(r=>r.file===name)&&!notes.some(n=>sev(n)==="bad"))notes.push(`${name}: no orders found - skipped`);
   files=files.filter(z=>z.name!==name);files.push({key,name,orders,notes});chips()}
  $("busy").style.display="none";render(true)}
 
@@ -411,7 +449,6 @@ $("pick").onchange=e=>{add(e.target.files);e.target.value=""};
 ["dragenter","dragover"].forEach(v=>dz.addEventListener(v,ev=>{ev.preventDefault();dz.classList.add("over")}));
 ["dragleave","drop"].forEach(v=>dz.addEventListener(v,ev=>{ev.preventDefault();dz.classList.remove("over")}));
 dz.addEventListener("drop",ev=>add(ev.dataTransfer.files));
-window.stressTest=(n=150)=>makePdf({batch:"TEST",parcels:n,grand:n,courier:{TEST:n},groups:[["ITEMS TO PACK",Array.from({length:n},(_,i)=>[`${i+1} `+"Very long product name with colour and size ".repeat(1+i%4),1])]]}).save("stress_test.pdf");
 {const p=load(SKEY,null);if(p?.files?.length){({files,choices,extras,reviews,rid,sid}=p);chips();render()}}
 addEventListener("dragover",e=>e.preventDefault());addEventListener("drop",e=>e.preventDefault());
 </script>
