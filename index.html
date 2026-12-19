@@ -86,13 +86,13 @@ footer{text-align:center;color:var(--mu);font-size:12px;margin-top:40px}
 <header><div class="logo">Warehouse Out Sheet</div></header>
 <div id="drop" tabindex="0" role="button"><div class="in">
 <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
-<h2>Drop your courier label &amp; invoice PDFs</h2><p>or click to browse · reads PostEx, INSTA, TCS, Leopards, Trax, M&amp;P &amp; scanned PDFs · other layouts open a quick-check card · processed privately</p>
+<h2>Drop your courier label &amp; invoice PDFs</h2><p>or click to browse · reads PostEx, INSTA, TCS, Leopards, Trax, M&amp;P &amp; scanned PDFs · skips loadsheets automatically · processed privately</p>
 <div id="files"></div></div></div>
 <input id="pick" type="file" accept="application/pdf,.pdf" multiple hidden>
 <div id="busy"><span class="sp"></span><span id="busyt">Scanning labels…</span></div>
 <div id="err" class="err"></div>
 <div id="out"></div>
-<footer>Auto-detects products &amp; counts · merges duplicate orders · choose a category per item · fits one A4 page, adds pages for long lists</footer>
+<footer>Auto-detects products, categories &amp; counts · merges duplicate orders · fits one A4 page, adds pages for long lists</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
@@ -100,20 +100,44 @@ footer{text-align:center;color:var(--mu);font-size:12px;margin-top:40px}
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-/* ---------- categories (auto-detected, can be changed per item) ---------- */
+/* ---------- dynamic categories (auto-detected + user-added, no hardcoding needed) ---------- */
 const DEFAULT_GROUP="ITEMS TO PACK";
-const CAT=["50ML PREMIUM","50ML STANDARD","100ML STANDARD","100ML SQUARE BOTTLE","OILS / ATTARS","TESTERS / ACCESSORIES","BUNDLES"],ALL_CATS=[...CAT,DEFAULT_GROUP];
 const CAT_KEY="wos_cat_v1";
+const CUSTOM_CAT_KEY="wos_custom_cats_v1";
+const RULE_KEY="wos_cat_rules_v1";
 let OV={};try{OV=JSON.parse(localStorage.getItem(CAT_KEY))||{}}catch{OV={}}
-const autoCat=n=>{n=n.toLowerCase();
- if(/\b(bundles?|combo|deal|gift (set|box)|(set|pack) of \d+)\b/.test(n))return CAT[6];
- if(/premium bottle/.test(n))return CAT[0];
- if(/square bottle/.test(n))return CAT[3];
- if(/white musk/.test(n))return CAT[4];
- if(/atomizer/.test(n))return CAT[5];
- if(/\b50ml\b/.test(n))return CAT[1];
- if(/\b100ml\b/.test(n))return CAT[2];
- return DEFAULT_GROUP};
+let customCats=[];try{customCats=JSON.parse(localStorage.getItem(CUSTOM_CAT_KEY))||[]}catch{customCats=[]}
+let catRules=[];try{catRules=JSON.parse(localStorage.getItem(RULE_KEY))||[]}catch{catRules=[]}
+
+const saveCats=()=>{try{localStorage.setItem(CUSTOM_CAT_KEY,JSON.stringify(customCats));localStorage.setItem(RULE_KEY,JSON.stringify(catRules));localStorage.setItem(CAT_KEY,JSON.stringify(OV))}catch{}};
+
+function autoCat(rawName){
+ const n=rawName.toLowerCase();
+ // 1. User-learned keyword rules first
+ for(const r of catRules){if(r.kw&&n.includes(r.kw.toLowerCase()))return r.cat}
+ // 2. Multi-packs / bundles
+ if(/\b(bundles?|combo|deal|gift (set|box)|(set|pack) of \d+)\b/.test(n))return "BUNDLES";
+ // 3. Dynamically extract size + style (e.g. 50ML STANDARD, 50ML PREMIUM, 100ML SQUARE)
+ const sm=rawName.match(/\b(\d+\s?(?:ML|G|KG|OZ))(?:\s+(PREMIUM|SQUARE|TESTER|DELUXE))?\b/i);
+ if(sm){
+  const size=sm[1].replace(/\s+/g,"").toUpperCase();
+  const style=sm[2]?" "+sm[2].toUpperCase():" STANDARD";
+  return `${size}${style}`;
+ }
+ // 4. Common non-size types
+ if(/\b(musk|attar|oil|itra?)\b/.test(n))return "OILS / ATTARS";
+ if(/\b(atomizer|tester|sample|cap|sprayer|pouch|bag|box)\b/.test(n))return "TESTERS / ACCESSORIES";
+ return DEFAULT_GROUP;
+}
+
+const canon=n=>n.toLowerCase().replace(/[^\p{L}\p{M}\p{N}+.]+/gu," ").trim().split(" ").sort().join(" ");
+const cat=n=>{const k=canon(n);return OV[k]||autoCat(n)};
+function getAllCats(itemNames=[]){
+ const s=new Set([...customCats,...Object.values(OV)]);
+ for(const n of itemNames)s.add(autoCat(n));
+ s.add(DEFAULT_GROUP);
+ return [...s].sort((a,b)=>a===DEFAULT_GROUP?1:b===DEFAULT_GROUP?-1:a.localeCompare(b));
+}
 
 /* ---------- sign-off roles (editable, remembered) ---------- */
 const DEFAULT_ROLES=["PACKAGING STAFF","CUSTOMER SERVICE (CSR)","OPERATION MANAGER (OM)"];
@@ -123,14 +147,19 @@ const saveRoles=()=>{try{localStorage.setItem(ROLE_KEY,JSON.stringify(signRoles)
 
 /* ---------- helpers ---------- */
 const OID="#\\d+(?:\\s*\\([a-zA-Z]\\))?";
-const canon=n=>n.toLowerCase().replace(/[^\p{L}\p{M}\p{N}+.]+/gu," ").trim().split(" ").sort().join(" ");
-const cat=n=>{const k=canon(n);return ALL_CATS.includes(OV[k])?OV[k]:autoCat(n)};
 const e=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const sev=n=>/skipped|could not be read|no text found/i.test(n)?"bad":/mismatch|Duplicate|guessed|Merged|same label|fell back|OCR|verify/i.test(n)?"warn":"info";
 const flH=a=>[...a].sort((x,y)=>["bad","warn","info"].indexOf(sev(x))-["bad","warn","info"].indexOf(sev(y))).map(n=>`<div class="fl ${sev(n)}"><b>${sev(n)==="bad"?"✖":sev(n)==="warn"?"⚠":"ℹ"}</b><span>${e(n)}</span></div>`).join("");
 
 function norm(raw){
- raw=raw.replace(/\b[A-Za-z]{0,2}\d{9,}\b/g," ").trim().replace(/^\s*\d+:\s*/,"").replace(/\bN[\\\/]A\b/gi," ").replace(/\bDefault Title\b/gi," ").replace(/\bMade in Makkah\b/gi," ");
+ raw=raw
+  .replace(/\b(?:IDL|TCS|POSTEX)?[A-Za-z]{0,2}\d{6,}\b/gi," ")
+  .replace(/\b[A-Za-z]{0,2}\d{9,}\b/g," ")
+  .trim()
+  .replace(/^\s*\d+:\s*/,"")
+  .replace(/\bN[\\\/]A\b/gi," ")
+  .replace(/\bDefault Title\b/gi," ")
+  .replace(/\bMade in Makkah\b/gi," ");
  let size="";
  if(/Square Bottle/i.test(raw)){size="100ML Square Bottle";raw=raw.replace(/Square Bottle/gi," ").replace(/\b\d+\s*ML\b/gi," ")}
  else if(/Premium Bottle/i.test(raw)){size="50ML Premium Bottle";raw=raw.replace(/Premium Bottle/gi," ").replace(/\b\d+\s*ML\b/gi," ")}
@@ -171,7 +200,7 @@ function parseInsta(t,notes,src){
 const KNOWN_COURIER=/\b(TCS|Leopards|M&P|MNP|Trax|Blue-?Ex|Call ?Courier|Swyft|Stallion|Daewoo|Rider|DHL|FedEx)\b/i;
 function parseStandardCourier(t,notes,src){
  const out=[],names=new Set(),gm=t.match(KNOWN_COURIER);
- if(!gm)return out;
+ if(!gm||/\bLoadsheet\b/i.test(t))return out;
  const mk=/(?=(?:Order\s*(?:ID|No|Number|Ref|#)\s*[:.#]|Consignment\s*No))/gi,chunks=(t.match(mk)||[]).length>1?t.split(mk):[t];
  for(const c of chunks){
   const cm=c.match(KNOWN_COURIER)||gm;
@@ -210,7 +239,7 @@ function isUnusableText(t){
  const badChars=(clean.match(/[\uFFFD\x00-\x08\x0E-\x1F]/g)||[]).length;
  if(badChars/clean.length>0.2)return true;
  const g=guess(clean,"");
- const hasKnownHeader=/Consignee Information|Order #:|Tracking|Consignment|Pieces:/i.test(clean);
+ const hasKnownHeader=/Consignee Information|Order #:|Tracking|Consignment|Pieces:|Loadsheet/i.test(clean);
  return !hasKnownHeader&&!g.oid&&!g.items.length;
 }
 
@@ -252,14 +281,14 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$("err").textContent="Could not save: browser storage is full or blocked."}};
 const save=()=>store(SKEY,{files,choices,extras,rid,sid,reviews:reviews.map(r=>({...r,text:""}))});
 
-/* Pages no reader understood become "needs your help" cards */
+/* Pages no reader understood become "needs your help" cards (loadsheets & manifests skipped) */
 function autoScanAndReview(fname,pages,orders,notes){
  const has=(t,id)=>new RegExp(id.replace(/[()]/g,"\\s*\\$&")+"(?!\\d|\\s*\\()").test(t);
  const have=orders.map(o=>o.order),bad=[],keep=[];
  notes.forEach(n=>{const m=n.match(/^(#\d+(?:\s*\([a-zA-Z]\))?):.*skipped/);m?bad.push(m[1].replace(/\s+/g,"")):keep.push(n)});
  notes.length=0;notes.push(...keep);
  pages.forEach((t,i)=>{
-  if(t.trim().length<15||/I received\s+\d+\s+shipments/i.test(t))return;
+  if(t.trim().length<15||/I received\s+\d+\s+shipments/i.test(t)||/\bLoadsheet\b/i.test(t))return;
   const sk=bad.find(id=>has(t,id));
   if(!sk&&have.some(id=>has(t,id)))return;
   const g=guess(t,sk||"");
@@ -279,7 +308,7 @@ function reviewAct(b){const a=b.dataset.a,card=b.closest(".rc");
  if(a==="del"){b.closest(".ir").remove();keep(card);return}
  const r=reviews.find(x=>x.id==card.dataset.rid);if(!r)return;
  if(a==="skip"){reviews=reviews.filter(x=>x!==r);render();return}
- const items=[...card.querySelectorAll(".ir")].map(w=>[norm(w.querySelector(".rn").value.trim()),parseInt(w.querySelector(".rq").value)]).filter(x=>x[0]&&x[1]>0);
+ const items=[...card.querySelectorAll(".ir")].map(w=>[norm(w.querySelector(".rn").value.trim()),parseInt(w.querySelector(".rq").value,10)]).filter(x=>x[0]&&Number.isFinite(x[1])&&x[1]>0);
  if(!items.length){$("err").textContent="Add at least one item with a quantity.";return}
  const f=files.find(x=>x.name===r.file),oid=(card.querySelector(".roid").value.trim()||"NOID-"+r.id).replace(/\s+/g,"");
  f.orders.push({order:oid,courier:(card.querySelector(".rco").value.trim()||"OTHER").toUpperCase(),pieces:items.reduce((n,x)=>n+x[1],0),items,source:r.file,tracking:"?",note:"entered manually"});
@@ -304,16 +333,17 @@ function compute(){
  for(const o of orders)for(const[n0,q]of o.items){const n=un(n0);tot[n]=(tot[n]||0)+q;(con[n]??=[]).push([o.order,q])}
  for(const[n0,q]of extras){const n=un(n0);tot[n]=(tot[n]||0)+q;(con[n]??=[]).push(["MANUAL ADD",q])}
  for(const k in vars)if(vars[k].size>1)notes.push(`Merged similar items into '${disp[k]}': `+[...vars[k]].filter(x=>x!==disp[k]).sort().map(x=>`'${x}'`).join("; "));
- const groups=ALL_CATS.map(k=>[k,[]]),gi=Object.fromEntries(groups);
- Object.entries(tot).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).forEach(([n,q])=>gi[cat(n)].push([n,q]));
+ const allCats=getAllCats(Object.keys(tot));
+ const groups=allCats.map(k=>[k,[]]),gi=Object.fromEntries(groups);
+ Object.entries(tot).sort((a,b)=>b[1]-a[1]||(a[0]<b[0]?-1:1)).forEach(([n,q])=>{const c=cat(n);if(!gi[c]){gi[c]=[];groups.push([c,gi[c]])}gi[c].push([n,q])});
  const G=groups.filter(x=>x[1].length);
  const grand=Object.values(tot).reduce((a,b)=>a+b,0),pieces=orders.reduce((a,o)=>a+o.pieces,0),ex=extras.reduce((a,x)=>a+x[1],0),courier={};
  [...orders].sort((a,b)=>a.courier<b.courier?-1:1).forEach(o=>courier[o.courier]=(courier[o.courier]||0)+1);
- const ci=n=>ALL_CATS.indexOf(cat(n)),lines=["PRODUCT SUMMARY AUDIT"];
+ const ci=n=>allCats.indexOf(cat(n)),lines=["PRODUCT SUMMARY AUDIT"];
  Object.keys(tot).sort((a,b)=>ci(a)-ci(b)||(a<b?-1:1)).forEach(n=>lines.push(`  ${n.padEnd(45)} ${cat(n).padEnd(26)} ${tot[n]}`));
  lines.push("\nVERIFICATION (orders per item)");for(const n in con)lines.push(`  ${n}: `+con[n].map(([o,q])=>`${o} x${q}`).join(", "));
  lines.push(`\nGrand total ${grand} | sum of Pieces ${pieces} + manual extras ${ex} = ${pieces+ex} | parcels ${orders.length} | ${JSON.stringify(courier)}`);
- return{ids:orders.map(o=>o.order),groups:G,grand,pieces,ex,courier,notes,dups,lines,parcels:orders.length}}
+ return{ids:orders.map(o=>o.order),groups:G,allCats,grand,pieces,ex,courier,notes,dups,lines,parcels:orders.length}}
 
 /* ---------- PDF ---------- */
 const today=new Date().toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
@@ -382,13 +412,13 @@ function render(first){
  if(D.empty){o.innerHTML=(reviews.length?`<div class="banner bad"><span style="font-size:28px">✖</span><div>${reviews.length} label${reviews.length>1?"s":""} need your help<small>Fill in the red card${reviews.length>1?"s":""} below, then tap "Use this label".</small></div></div>`:"")+rvH+dupH+`<div class="card"><h3>Nothing to build</h3>${flH(D.notes)||"<div class='warn'>No readable orders found in the dropped files.</div>"}</div>`;return}
  let kIdx=0;
  const rowHtml=(i,q)=>{const ov=OV[canon(i)],ac=autoCat(i);
-  return `<div class="row" style="animation-delay:${Math.min(kIdx++,15)*40}ms"><span class="nm">${e(i)}<select data-item="${e(i)}" title="Move to another category"><option value="">Auto (${e(ac)})</option>${ALL_CATS.map(c=>`<option value="${e(c)}"${ov===c?" selected":""}>${e(c)}</option>`).join("")}</select></span><b>${q}</b></div>`};
+  return `<div class="row" style="animation-delay:${Math.min(kIdx++,15)*40}ms"><span class="nm">${e(i)}<select data-item="${e(i)}" title="Move to another category"><option value="">Auto (${e(ac)})</option>${D.allCats.map(c=>`<option value="${e(c)}"${ov===c?" selected":""}>${e(c)}</option>`).join("")}<option value="__NEW__">+ New category…</option></select></span><b>${q}</b></div>`};
  const sheet=`<div class="sheet">${(()=>{const[a,b]=colSplit(D.groups);return[a,b].map(c=>`<div class="card">${c.map(([n,v])=>`<div class="cat">${e(n)}</div>${v.map(([i,q])=>rowHtml(i,q)).join("")}`).join("")}</div>`).join("")})()}</div>`;
  const nb=D.notes.filter(n=>sev(n)==="bad").length+reviews.length,nw=D.notes.filter(n=>sev(n)==="warn").length,
  banner=nb?`<div class="banner bad"><span style="font-size:28px">✖</span><div>${nb} problem${nb>1?"s":""} need fixing<small>Check the red items below before you print the out sheet.</small></div></div>`:nw?`<div class="banner warn"><span style="font-size:28px">⚠</span><div>Ready, but please review ${nw} note${nw>1?"s":""}<small>Orange items below were adjusted automatically.</small></div></div>`:`<div class="banner ok"><span style="font-size:28px">✓</span><div>All labels read — totals match<small>${D.grand} units · ${D.parcels} parcels</small></div></div>`,
  flagCard=D.notes.length?`<div class="card"><h3>Flags to check</h3>${flH(D.notes)}</div>`:"";
  o.innerHTML=banner+`<div class="stats">${[["Units to pack",D.grand],["Parcels",D.parcels],["Sum of pieces + extras",D.pieces+D.ex],["Flags",D.notes.length]].map((s,i)=>`<div class="st" style="animation-delay:${i*90}ms"><small>${s[0]}</small><div data-n="${s[1]}"${s[0]==="Flags"&&s[1]>0?' style="color:var(--bad)"':""}>0</div></div>`).join("")}</div>
- <div class="bar"><button class="btn p" id="dp">⬇ Download out sheet PDF</button><button class="btn" id="cv">Download CSV</button><button class="btn" id="hs">Export batch history</button><button class="btn" id="dr">Download audit report</button>${Object.keys(OV).length?'<button class="btn" id="rcat">Reset category choices</button>':""}<button class="btn" id="cl">Clear &amp; start over</button></div>${rvH}${dupH}${flagCard}${sheet}
+ <div class="bar"><button class="btn p" id="dp">⬇ Download out sheet PDF</button><button class="btn" id="cv">Download CSV</button><button class="btn" id="hs">Export batch history</button><button class="btn" id="dr">Download audit report</button>${Object.keys(OV).length||customCats.length?'<button class="btn" id="rcat">Reset category choices</button>':""}<button class="btn" id="cl">Clear &amp; start over</button></div>${rvH}${dupH}${flagCard}${sheet}
  <div class="card"><h3>Courier routing</h3><div class="cc">${Object.entries(D.courier).map(([k,v])=>`<span><b>${e(k)}</b> · ${v} parcels</span>`).join("")}</div></div>${extraH()}${signEditorH()}`;
  o.querySelectorAll("[data-n]").forEach(el=>count(el,+el.dataset.n));
  if(first)o.scrollIntoView({behavior:"smooth",block:"start"})}
@@ -399,12 +429,22 @@ $("out").addEventListener("input",ev=>{
 });
 
 $("out").addEventListener("change",ev=>{const sel=ev.target.closest("select[data-item]");if(!sel)return;
- const k=canon(sel.dataset.item);if(sel.value)OV[k]=sel.value;else delete OV[k];
- try{localStorage.setItem(CAT_KEY,JSON.stringify(OV))}catch{}render()});
+ const k=canon(sel.dataset.item);
+ if(sel.value==="__NEW__"){
+  const nc=(prompt("Enter new category name:")||"").trim().toUpperCase();
+  if(!nc){render();return}
+  if(!customCats.includes(nc))customCats.push(nc);
+  OV[k]=nc;
+  const kw=(prompt("Optional: enter a keyword to auto-assign future items to "+nc+" (leave blank to skip):")||"").trim();
+  if(kw)catRules.push({kw,cat:nc});
+  saveCats();render();return;
+ }
+ if(sel.value)OV[k]=sel.value;else delete OV[k];
+ saveCats();render()});
 
 $("out").addEventListener("click",ev=>{const t=ev.target;
  const xb=t.closest("[data-x]");
- if(xb){if(xb.dataset.x==="add"){const n=norm($("xn").value),q=parseInt($("xq").value);if(!n||!(q>0)){$("err").textContent="Enter an item name and quantity.";return}extras.push([n,q]);$("err").textContent=""}else extras.splice(+xb.dataset.x,1);render();return}
+ if(xb){if(xb.dataset.x==="add"){const n=norm($("xn").value),q=parseInt($("xq").value,10);if(!n||!(q>0)){$("err").textContent="Enter an item name and quantity.";return}extras.push([n,q]);$("err").textContent=""}else extras.splice(+xb.dataset.x,1);render();return}
  const sb=t.closest("[data-sa]");
  if(sb){const sa=sb.dataset.sa;
   if(sa==="add"){signRoles.push("");saveRoles();render();return}
@@ -416,7 +456,7 @@ $("out").addEventListener("click",ev=>{const t=ev.target;
  else if(t.id==="hs"){const h=load(HKEY,[]);dl(new Blob(["\ufeffBatch,Product,Quantity\r\n"+h.flatMap(b=>b.items.map(([n,q])=>`${b.batch},"${n.replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}",${q}`)).join("\r\n")],{type:"text/csv"}),"batch_history.csv")}
  else if(t.id==="cv"){if(reviews.length||D.dups.some(u=>choices[u.oid]===undefined)){$("err").textContent="Finish the reviews and duplicate choices first.";return}const c=v=>`"${String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')}"`;dl(new Blob(["\ufeff"+[["Category","Product","Quantity"],...D.groups.flatMap(([g,v])=>v.map(([n,q])=>[g,n,q]))].map(r=>r.map(c).join(",")).join("\r\n")],{type:"text/csv"}),"out_sheet.csv")}
  else if(t.id==="dr"){dl(new Blob([D.lines.join("\n")+"\n\nNOTES / FLAGS\n"+(D.notes.map(n=>"  ! "+n).join("\n")||"  none")],{type:"text/plain"}),"Warehouse_Out_Sheet_report.txt")}
- else if(t.id==="rcat"){OV={};try{localStorage.removeItem(CAT_KEY)}catch{}render()}
+ else if(t.id==="rcat"){OV={};customCats=[];catRules=[];saveCats();render()}
  else if(t.id==="cl"){if(!confirm("Clear all labels and start over?"))return;files=[];choices={};extras=[];reviews=[];$("out").style.display="none";$("err").textContent="";sid=Date.now();chips();save()}});
 
 function chips(){$("files").innerHTML=files.map((f,i)=>{const c=!f.orders.length||f.notes.some(n=>sev(n)==="bad")?"bad":"ok";return `<span class="chip ${c}"><span class="st1">${c==="bad"?"✖":"✓"}</span> ${e(f.name)} <b>${f.orders.length} orders</b><button data-r="${i}" title="Remove">✕</button></span>`}).join("")}
